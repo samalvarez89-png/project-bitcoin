@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infinity Menu Builder</title>
+<style>body{font:16px system-ui;max-width:780px;margin:auto;padding:20px;background:#101923;color:#eef4fa}a{color:#ffd080}label{display:block;margin:14px 0}input,textarea,button,select{box-sizing:border-box;width:100%;font:inherit;padding:10px;border-radius:8px}button{background:#ffd080;border:0;margin:6px 0}iframe{width:100%;height:450px;background:white;border:0}small{color:#c4d2df}</style>
+<a href="business.html">Back to dashboard</a><h1>Restaurant menu builder</h1><p>Create a standalone mobile-friendly HTML menu. Inputs stay in this browser; nothing is uploaded. Use only customer-approved information.</p>
+<label>Restaurant name<input id="name" maxlength="100" value="Ember &amp; Lime"></label>
+<label>Tagline<input id="tag" maxlength="180" value="Fictional portfolio example"></label>
+<label>Theme<select id="theme"><option value="forest">Forest</option><option value="brick">Brick</option><option value="navy">Navy</option></select></label>
+<label>Menu items — one per line: category | item | price | description<textarea id="items" rows="9" maxlength="30000">Tacos | Smoky chicken | 12.00 | Grilled chicken, lime slaw
+Tacos | Garden taco | 11.00 | Roasted vegetables
+Sides | Street corn | 5.00 | Grilled corn</textarea></label>
+<button id="preview">Generate preview</button><button id="download" disabled>Download HTML menu</button><p id="status" role="status"></p><iframe id="frame" title="Generated menu preview" sandbox=""></iframe>
+<script>
+const e=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function build(name,tag,theme,raw){
+name=name.trim();if(!name)throw Error('Restaurant name is required.');
+const groups=new Map();let count=0;
+for(const [i,line] of raw.split(/\r?\n/).entries()){if(!line.trim())continue;const p=line.split('|').map(x=>x.trim());if(p.length!==4||!p[0]||!p[1]||!/^\d{1,5}(\.\d{1,2})?$/.test(p[2]))throw Error('Invalid menu row '+(i+1)+'. Use four fields and a numeric USD price.');if(++count>200)throw Error('Maximum 200 items.');if(!groups.has(p[0]))groups.set(p[0],[]);groups.get(p[0]).push(p)}
+if(!count)throw Error('Add at least one item.');
+const color=({forest:'#243e32',brick:'#793b2c',navy:'#233d61'})[theme]||'#243e32';
+let body='';for(const [cat,items] of groups){body+='<section><h2>'+esc(cat)+'</h2>';for(const p of items)body+='<article><h3>'+esc(p[1])+' <span>$'+Number(p[2]).toFixed(2)+'</span></h3><p>'+esc(p[3])+'</p></article>';body+='</section>'}
+return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(name)+' — Menu</title><style>body{margin:0;background:#fff8e9;color:#30241c;font:17px system-ui}header{background:'+color+';color:white;text-align:center;padding:48px 20px}h1{font: bold 2.5rem Georgia;overflow-wrap:anywhere}main{max-width:760px;margin:auto;padding:24px}article{border-bottom:1px solid #c8bca7;padding:12px 0;overflow-wrap:anywhere}h3{display:flex;justify-content:space-between;gap:16px}span{white-space:nowrap}footer{text-align:center;padding:20px}</style><header><h1>'+esc(name)+'</h1><p>'+esc(tag)+'</p></header><main>'+body+'</main><footer>Menu prices in USD. Confirm availability with the restaurant.</footer></html>'
+}
+let output='';function render(){try{output=build(e('name').value,e('tag').value,e('theme').value,e('items').value);e('frame').srcdoc=output;e('download').disabled=false;e('status').textContent='Preview ready. Review all content before delivery.'}catch(err){output='';e('frame').srcdoc='';e('download').disabled=true;e('status').textContent=err.message}}
+e('preview').onclick=render;for(const id of ['name','tag','theme','items'])e(id).oninput=()=>{output='';e('download').disabled=true;e('status').textContent='Changes pending — regenerate preview.'};e('download').onclick=()=>{if(!output)return;const u=URL.createObjectURL(new Blob([output],{type:'text/html;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='restaurant-menu.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};render();
+</script></html>
