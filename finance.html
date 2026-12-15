@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infinity cash tracker</title>
+<style>body{font:16px system-ui;max-width:760px;margin:auto;padding:20px;background:#101923;color:#edf4fa}section{background:#203040;padding:20px;border-radius:12px;margin:16px 0}input,button{font:inherit;padding:10px;max-width:100%;box-sizing:border-box}label{display:block;margin:12px 0}a{color:#ffd080}button{cursor:pointer}pre{white-space:pre-wrap}</style>
+<h1>Infinity cash tracker</h1><p><a href="business.html">Business dashboard</a></p>
+<p>Local records only; not bank-verified or a tax return. Keep receipts separately. Do not enter personal or customer details. Existing receipts are read from the business dashboard without changing them.</p>
+<section><label>Month <input id="month" type="month"></label><pre id="summary" aria-live="polite"></pre></section>
+<section><h2>Record actual expense</h2><form id="form"><label>Date <input id="date" type="date" required></label><label>Amount ($) <input id="amount" type="number" min="0.01" max="1000000" step="0.01" required></label><button>Save expense</button></form><p id="status" role="status"></p><ul id="entries"></ul></section>
+<section><button id="backup">Download private JSON backup</button><p>Keep backups securely outside the repository. Existing receipts have month precision only. Enter received payments on the business dashboard.</p></section>
+<script>
+const e=id=>document.getElementById(id);
+const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+const validCents=n=>Number.isSafeInteger(n)&&n>0;
+function totals(payments,expenses,month){
+ const income=payments.filter(p=>p&&p.month===month&&validCents(p.cents)).reduce((s,p)=>s+p.cents,0);
+ const cost=expenses.filter(p=>p&&typeof p.date==='string'&&p.date.slice(0,7)===month&&validCents(p.cents)).reduce((s,p)=>s+p.cents,0);
+ return {income,cost,net:income-cost};
+}
+const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
+const today=new Date();const localDate=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+e('month').value=localDate.slice(0,7);e('date').value=localDate;
+function read(key){const a=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(a))throw Error('Invalid stored records');return a}
+function render(){try{const m=e('month').value;if(!validMonth(m))return;const expenses=read('infinityExpenses');const t=totals(read('infinityPayments'),expenses,m);const days=new Date(Number(m.slice(0,4)),Number(m.slice(5)),0).getDate();e('summary').textContent='Recorded receipts: '+money(t.income)+'\nRecorded expenses: '+money(t.cost)+'\nCash surplus before tax: '+money(t.net)+'\nMonthly target: '+money(days*10000)+'\nRemaining to target: '+money(Math.max(0,days*10000-t.net));e('entries').replaceChildren();expenses.forEach((p,i)=>{if(!p||typeof p.date!=='string'||p.date.slice(0,7)!==m||!validCents(p.cents))return;const li=document.createElement('li');li.textContent=p.date+' — '+money(p.cents)+' ';const b=document.createElement('button');b.textContent='Remove';b.onclick=()=>{if(!confirm('Remove this expense?'))return;try{const a=read('infinityExpenses');if(JSON.stringify(a[i])!==JSON.stringify(p))throw Error('Records changed; refresh first');a.splice(i,1);localStorage.setItem('infinityExpenses',JSON.stringify(a));render()}catch(err){e('status').textContent=err.message}};li.append(b);e('entries').append(li)})}catch(err){e('summary').textContent='Cannot read records: '+err.message}}
+e('form').onsubmit=event=>{event.preventDefault();try{const cents=Math.round(Number(e('amount').value)*100),date=e('date').value;if(!validCents(cents)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>localDate)throw Error('Enter an actual expense dated today or earlier');const a=read('infinityExpenses');a.push({date,cents});localStorage.setItem('infinityExpenses',JSON.stringify(a));e('month').value=date.slice(0,7);e('amount').value='';e('status').textContent='Expense saved locally';render()}catch(err){e('status').textContent=err.message}};
+e('month').onchange=render;window.addEventListener('storage',render);
+e('backup').onclick=()=>{try{const data={version:1,exportedAt:new Date().toISOString(),payments:read('infinityPayments'),expenses:read('infinityExpenses')};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='infinity-private-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(err){e('status').textContent=err.message}};
+render();
+</script></html>
