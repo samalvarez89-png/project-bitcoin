@@ -15,10 +15,10 @@ const staged = files.map(name => {
   assert.equal(source.split(marker).length,2,'Expected exactly one dashboard link: '+name);
   const html = source.replace(marker,'');
   assert.ok(!html.includes('business.html'),'Internal dashboard reference');
-  assert.ok(!/<(?:script|link|img)\\b[^>]*(?:src|href)\\s*=/i.test(html),'Unexpected external asset reference');
+  assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)\s*=/i.test(html),'Unexpected external asset reference');
   return [name,html];
 });
 fs.mkdirSync(out);
 for (const [name,html] of staged) fs.writeFileSync(path.join(out,name),html,{flag:'wx'});
-fs.writeFileSync(path.join(out,'START-HERE.txt'), 'Restaurant toolkit — review candidate, not cleared for sale.\\nOpen either HTML builder in a modern desktop browser. Replace fictional sample text, enter four pipe-separated fields per menu row, generate preview, review, then download HTML. Keep your original inputs separately; hosting is not included. Verify prices, accessibility, and rights before publishing. No ordering or payments are provided.\\n',{flag:'wx'});
+fs.writeFileSync(path.join(out,'START-HERE.txt'), 'Restaurant toolkit — review candidate, not cleared for sale.\nOpen either HTML builder in a modern desktop browser. Replace fictional sample text, enter four pipe-separated fields per menu row, generate preview, review, then download HTML. Keep your original inputs separately; hosting is not included. Verify prices, accessibility, and rights before publishing. No ordering or payments are provided.\n',{flag:'wx'});
 console.log('Staged '+staged.length+' builders and instructions. Browser testing and rights review still required.');
